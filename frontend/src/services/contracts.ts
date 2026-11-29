@@ -1,12 +1,12 @@
 // Conferido nos models e controllers Java. GET retorna arrays JSON.
 // POST/PUT retornam texto. DELETE retorna 204 sem corpo.
-import type { SituacaoProjeto, TipoApoio } from '../Utils/types';
+import type { SituacaoProjeto, TipoApoio, TipoParticipante } from '../Utils/types';
 
 export interface ParticipanteDTO {
   cpf: string;
   nome: string;
   emailInstitucional: string;
-  tipo: 'Docente' | 'Discente' | 'Tecnico' | 'Técnico' | 'Administrador';
+  tipo: TipoParticipante;
 }
 export interface ProjetoDTO {
   codigo: string;
@@ -42,7 +42,7 @@ export interface ParticipacaoDTO {
   dataEntrada: string | null;
   dataSaida: string | null;
   nomeParticipante?: string;
-  tipoParticipante?: string;
+  tipoParticipante?: TipoParticipante;
   tituloProjeto?: string;
 }
 export interface FinanciamentoProjetoDTO {
@@ -62,6 +62,6 @@ export interface AutoriaDTO {
   dataInicio: string | null;
   dataTermino: string | null;
   nomeParticipante?: string;
-  tipoParticipante?: string;
+  tipoParticipante?: TipoParticipante;
   tituloProducao?: string;
 }

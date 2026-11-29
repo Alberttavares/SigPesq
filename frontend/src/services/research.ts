@@ -83,7 +83,7 @@ export function createResearchService(client: AxiosInstance = apiClient) {
     return {
       participantes: participants.map(p => ({
         id: identity('participante', p.cpf), cpf: p.cpf, nome: p.nome,
-        email: p.emailInstitucional, tipo: p.tipo === 'Técnico' ? 'Tecnico' : p.tipo,
+        email: p.emailInstitucional, tipo: p.tipo,
       })),
       projetos: projects.map(p => ({
         id: identity('projeto', p.codigo), codigo: p.codigo, titulo: p.titulo,
@@ -130,7 +130,7 @@ export function createResearchService(client: AxiosInstance = apiClient) {
         const original = originalRecord(db.participantes, data);
         const cpf = normalizeCpf(requiredText(data.cpf, 'o CPF'));
         if (original) unchanged(cpf === original.cpf, 'o CPF');
-        return { cpf, nome: requiredText(data.nome, 'o nome'), emailInstitucional: requiredText(data.email, 'o e-mail institucional'), tipo: data.tipo === 'Tecnico' ? 'Técnico' : data.tipo };
+        return { cpf, nome: requiredText(data.nome, 'o nome'), emailInstitucional: requiredText(data.email, 'o e-mail institucional'), tipo: data.tipo };
       }
       case 'projetos': {
         const data = input as Partial<Projeto>;
@@ -189,7 +189,8 @@ export function createResearchService(client: AxiosInstance = apiClient) {
   // para validar alterações que envolvem o tipo Administrador.
   async function save<K extends CollectionName>(collection: K, data: Partial<RecordOf<K>>, db: Database, solicitanteCpf?: string): Promise<void> {
     const body = payload(collection, data, db);
-    const config = collection === 'participantes' && solicitanteCpf ? { headers: { 'X-Solicitante-Cpf': solicitanteCpf } } : undefined;
+    const cpfHeader = solicitanteCpf ? solicitanteCpf.replace(/\D/g, '') : '';
+    const config = collection === 'participantes' && cpfHeader ? { headers: { 'X-Solicitante-Cpf': cpfHeader } } : undefined;
     if (data.id === undefined) {
       await client.post<string>(routes[collection], body, config);
     } else {

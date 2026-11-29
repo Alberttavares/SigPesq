@@ -9,7 +9,7 @@ import {
   LogOut, Plus, Edit, Trash2, Search, AlertCircle, Check, Menu, X, Eye, EyeOff
 } from 'lucide-react';
 import {
-  TIPO_PARTICIPANTE_LABEL, SITUACAO_PROJETO_LABEL,
+  TIPO_PARTICIPANTE_LABEL, SITUACAO_PROJETO_LABEL, TIPO_APOIO_LABEL,
   TIPOS_CADASTRO_PUBLICO, podeGerenciar, formatCpf, cpfDigits, validarLogin,
 } from './Utils';
 import { useResearchData } from './hooks/useResearchData';
@@ -18,7 +18,7 @@ import { researchService } from './services/research';
 import type { CollectionName, RecordOf } from './services/research';
 import { authService } from './services/auth';
 import type { ParticipacaoDTO } from './services/contracts';
-import { getApiErrorMessage } from './services/http';
+import { getApiErrorMessage, setSolicitanteCpf } from './services/http';
 import type {
   Database, Participante, Projeto, Financiamento, Producao,
   VinculoParticipacao, FinanciamentoProjeto, AutorProducao,
@@ -387,6 +387,7 @@ const isDateRangeValid = (inicio?: string, fim?: string) => !inicio || !fim || f
 
 const labelTipoParticipante = (tipo: TipoParticipante) => TIPO_PARTICIPANTE_LABEL[tipo] ?? tipo;
 const labelSituacaoProjeto = (situacao: SituacaoProjeto) => SITUACAO_PROJETO_LABEL[situacao] ?? situacao;
+const labelTipoApoio = (tipoApoio: TipoApoio) => TIPO_APOIO_LABEL[tipoApoio] ?? tipoApoio;
 
 // Conecta cada tela ao serviço sem alterar sua apresentação.
 function collectionActions<K extends CollectionName>(actions: ResearchActions, key: K) {
@@ -450,7 +451,7 @@ export default function App() {
       <LoginScreen
         cpfInicial={authState.cpf}
         aviso={authState.aviso}
-        onLogin={u => { setUsuario(u); setAuthState({ modo: 'login' }); }}
+        onLogin={u => { setSolicitanteCpf(u.cpf); setUsuario(u); setAuthState({ modo: 'login' }); }}
         onCadastrar={() => setAuthState({ modo: 'cadastro' })}
       />
     );
@@ -466,6 +467,7 @@ export default function App() {
   };
 
   const handleLogout = () => {
+    setSolicitanteCpf(null);
     setUsuario(null);
     setAuthState({ modo: 'login' });
     setSidebarOpen(false);
@@ -1003,7 +1005,7 @@ const ProjetosView: React.FC<ViewProps> = ({ db, actions, showMessage, podeGeren
       items={db.projetos}
       {...collectionActions(actions, 'projetos')}
       db={db} showMessage={showMessage} podeGerenciar={podeGerenciar}
-      getInitialForm={() => ({ codigo: '', titulo: '', descricao: '', coordenadorId: undefined, dataInicio: '', dataTermino: '', situacao: 'Em andamento' })}
+      getInitialForm={() => ({ codigo: '', titulo: '', descricao: '', coordenadorId: undefined, dataInicio: '', dataTermino: '', situacao: 'E' })}
       validate={(data, items) => {
         const codigo = data.codigo?.trim().toLowerCase();
         if (items.some(p => p.id !== data.id && p.codigo.trim().toLowerCase() === codigo)) return 'Já existe um projeto cadastrado com este código.';
@@ -1040,14 +1042,14 @@ const ProjetosView: React.FC<ViewProps> = ({ db, actions, showMessage, podeGeren
             value={String(data.coordenadorId ?? '')}
             onChange={e => setData({...data, coordenadorId: toNumber(e.target.value)})}
             required
-            options={db.participantes.filter(p => p.tipo === 'Docente').map(p => ({ value: p.id, label: `${p.nome} (${p.cpf})` }))}
+            options={db.participantes.filter(p => p.tipo === 'P').map(p => ({ value: p.id, label: `${p.nome} (${p.cpf})` }))}
           />
           <Select
             label="Situação"
             value={data.situacao || ''}
             onChange={e => setData({...data, situacao: e.target.value as SituacaoProjeto})}
             required
-            options={[ {value: 'Em andamento', label: 'Em andamento'}, {value: 'Concluido', label: 'Concluído'}, {value: 'Cancelado', label: 'Cancelado'} ]}
+            options={(Object.entries(SITUACAO_PROJETO_LABEL) as [SituacaoProjeto, string][]).map(([value, label]) => ({ value, label }))}
           />
           <Input type="date" label="Data de Início" value={data.dataInicio || ''} onChange={e => setData({...data, dataInicio: e.target.value})} required />
           <Input type="date" label="Data de Término" value={data.dataTermino || ''} onChange={e => setData({...data, dataTermino: e.target.value})} required />
@@ -1095,9 +1097,9 @@ const ParticipantesView: React.FC<ViewProps> = ({ db, actions, showMessage, pode
   );
 };
 
-// Administrador não é oferecido como opção; só é mantido ao editar um registro que já é Administrador.
+// Administrador ('D') não é oferecido como opção; só é mantido ao editar um registro que já é Administrador.
 const tiposParaEdicao = (tipoOriginal?: TipoParticipante): TipoParticipante[] =>
-  tipoOriginal === 'Administrador' ? [...TIPOS_CADASTRO_PUBLICO, 'Administrador'] : TIPOS_CADASTRO_PUBLICO;
+  tipoOriginal === 'D' ? [...TIPOS_CADASTRO_PUBLICO, 'D'] : TIPOS_CADASTRO_PUBLICO;
 
 const FinanciamentosView: React.FC<ViewProps> = ({ db, actions, showMessage, podeGerenciar }) => {
   return (
@@ -1240,7 +1242,7 @@ const FinanciamentosProjetoView: React.FC<ViewProps> = ({ db, actions, showMessa
       items={db.financiamentosProjeto}
       {...collectionActions(actions, 'financiamentosProjeto')}
       db={db} showMessage={showMessage} podeGerenciar={podeGerenciar}
-      getInitialForm={() => ({ financiamentoId: undefined, projetoId: undefined, tipoApoio: 'Total', valorApoio: undefined })}
+      getInitialForm={() => ({ financiamentoId: undefined, projetoId: undefined, tipoApoio: 'T', valorApoio: undefined })}
       columns={[
         { header: 'ID', accessor: 'id' },
         { header: 'Agência/Fomento', render: row => {
@@ -1249,7 +1251,7 @@ const FinanciamentosProjetoView: React.FC<ViewProps> = ({ db, actions, showMessa
           }
         },
         { header: 'Projeto', render: row => db.projetos.find(p => p.id === row.projetoId)?.codigo || 'N/A' },
-        { header: 'Tipo Apoio', accessor: 'tipoApoio' },
+        { header: 'Tipo Apoio', render: row => labelTipoApoio(row.tipoApoio) },
         { header: 'Valor Destinado', render: row => formatCurrency(row.valorApoio) }
       ]}
       renderForm={(data, setData, db) => (
@@ -1268,7 +1270,7 @@ const FinanciamentosProjetoView: React.FC<ViewProps> = ({ db, actions, showMessa
           </div>
           <Select
             label="Tipo de Apoio" value={String(data.tipoApoio || '')} onChange={e => setData({...data, tipoApoio: e.target.value as TipoApoio})} required
-            options={[ {value: 'Total', label: 'Total'}, {value: 'Parcial', label: 'Parcial'} ]}
+            options={(Object.entries(TIPO_APOIO_LABEL) as [TipoApoio, string][]).map(([value, label]) => ({ value, label }))}
           />
           <Input type="number" min="0" step="0.01" label="Valor do Apoio (R$)" value={String(data.valorApoio ?? '')} onChange={e => setData({...data, valorApoio: toNumber(e.target.value)})} required />
         </div>

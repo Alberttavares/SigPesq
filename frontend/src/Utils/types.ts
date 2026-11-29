@@ -3,24 +3,29 @@
 // correspondente). O `id` numérico é apenas uma chave técnica da interface,
 // usada para edição, exclusão e relacionamentos. O serviço traduz as chaves da API.
 
-// Valores dos ENUMs conforme o modelo SQL (sem acentuação).
-// 'Administrador' existe no banco, mas só é criado diretamente nele (nunca pelo cadastro público).
-export type TipoParticipante = 'Docente' | 'Discente' | 'Tecnico' | 'Administrador';
-export type SituacaoProjeto = 'Em andamento' | 'Concluido' | 'Cancelado';
-export type TipoApoio = 'Total' | 'Parcial';
+// Códigos CHAR(1) dos domínios conforme o banco e a API.
+// 'D' (Administrador) existe no banco, mas só é criado diretamente nele (ou por outro administrador).
+export type TipoParticipante = 'D' | 'P' | 'A' | 'T'; // D = Administrador, P = Docente, A = Discente, T = Técnico
+export type SituacaoProjeto = 'E' | 'C' | 'K'; // E = Em andamento, C = Concluído, K = Cancelado
+export type TipoApoio = 'T' | 'P'; // T = Total, P = Parcial
 
-// Rótulos exibidos na interface para os valores dos ENUMs.
+// Rótulos exibidos na interface para os códigos de domínio.
 export const TIPO_PARTICIPANTE_LABEL: Record<TipoParticipante, string> = {
-  Docente: 'Docente',
-  Discente: 'Discente',
-  Tecnico: 'Técnico',
-  Administrador: 'Administrador',
+  D: 'Administrador',
+  P: 'Docente',
+  A: 'Discente',
+  T: 'Técnico',
 };
 
 export const SITUACAO_PROJETO_LABEL: Record<SituacaoProjeto, string> = {
-  'Em andamento': 'Em andamento',
-  Concluido: 'Concluído',
-  Cancelado: 'Cancelado',
+  E: 'Em andamento',
+  C: 'Concluído',
+  K: 'Cancelado',
+};
+
+export const TIPO_APOIO_LABEL: Record<TipoApoio, string> = {
+  T: 'Total',
+  P: 'Parcial',
 };
 
 /** Tabela Participante */
