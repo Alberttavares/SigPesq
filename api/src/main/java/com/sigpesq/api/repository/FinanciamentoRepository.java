@@ -28,15 +28,15 @@ public class FinanciamentoRepository {
         return f;
     };
 
-     @Transactional
+    @Transactional
     public Financiamento salvar(Financiamento f) {
         Integer proximoId = jdbc.queryForObject(
                 "SELECT COALESCE(MAX(id_financiamento), 0) + 1 FROM financiamento",
                 Integer.class
         );
 
-        String sql = "INSERT INTO financiamento (id_financiamento, agencia_financiadora, tipo_fomento, valor_total, data_inicio_vigencia, data_fim_vigencia) " +
-                     "VALUES (?, ?, ?, ?, ?, ?)";
+        String sql = "INSERT INTO financiamento (id_financiamento, agencia_financiadora, tipo_fomento, valor_total, data_inicio_vigencia, data_fim_vigencia, ativo) " +
+                     "VALUES (?, ?, ?, ?, ?, ?, 'S')";
 
         jdbc.update(sql,
                 proximoId,
@@ -51,17 +51,17 @@ public class FinanciamentoRepository {
         return f;
     }
 
-    // READ - Todos (RF04)
+    // READ - Todos ativos (RF04)
     public List<Financiamento> listarTodos() {
         String sql = "SELECT id_financiamento, agencia_financiadora, tipo_fomento, valor_total, " +
-                     "data_inicio_vigencia, data_fim_vigencia FROM financiamento ORDER BY id_financiamento DESC";
+                     "data_inicio_vigencia, data_fim_vigencia FROM financiamento WHERE ativo = 'S' ORDER BY id_financiamento DESC";
         return jdbc.query(sql, rowMapper);
     }
 
-    // READ - Por ID (RF04)
+    // READ - Por ID ativo (RF04)
     public Financiamento buscarPorId(int id) {
         String sql = "SELECT id_financiamento, agencia_financiadora, tipo_fomento, valor_total, " +
-                     "data_inicio_vigencia, data_fim_vigencia FROM financiamento WHERE id_financiamento = ?";
+                     "data_inicio_vigencia, data_fim_vigencia FROM financiamento WHERE id_financiamento = ? AND ativo = 'S'";
         List<Financiamento> lista = jdbc.query(sql, rowMapper, id);
         return lista.isEmpty() ? null : lista.get(0);
     }
@@ -69,7 +69,7 @@ public class FinanciamentoRepository {
     // UPDATE (RF04 / UC04)
     public int atualizar(int id, Financiamento f) {
         String sql = "UPDATE financiamento SET agencia_financiadora = ?, tipo_fomento = ?, valor_total = ?, " +
-                     "data_inicio_vigencia = ?, data_fim_vigencia = ? WHERE id_financiamento = ?";
+                     "data_inicio_vigencia = ?, data_fim_vigencia = ? WHERE id_financiamento = ? AND ativo = 'S'";
         return jdbc.update(sql,
                 f.getAgenciaFinanciadora(),
                 f.getTipoFomento(),
@@ -79,9 +79,9 @@ public class FinanciamentoRepository {
                 id);
     }
 
-    // DELETE (RF04 / UC04)
+    // DELETE (exclusão lógica)
     public int deletar(int id) {
-        String sql = "DELETE FROM financiamento WHERE id_financiamento = ?";
+        String sql = "UPDATE financiamento SET ativo = 'N' WHERE id_financiamento = ? AND ativo = 'S'";
         return jdbc.update(sql, id);
     }
 }

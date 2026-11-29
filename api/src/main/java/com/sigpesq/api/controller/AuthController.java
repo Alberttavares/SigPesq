@@ -2,7 +2,7 @@ package com.sigpesq.api.controller;
 
 import com.sigpesq.api.dto.LoginRequest;
 import com.sigpesq.api.model.Participante;
-import com.sigpesq.api.repository.ParticipanteRepository;
+import com.sigpesq.api.service.ParticipanteService;
 import jakarta.validation.Valid;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
@@ -15,15 +15,15 @@ import org.springframework.web.bind.annotation.RestController;
 @RequestMapping("/api/auth")
 public class AuthController {
 
-    private final ParticipanteRepository repository;
+    private final ParticipanteService service;
 
-    public AuthController(ParticipanteRepository repository) {
-        this.repository = repository;
+    public AuthController(ParticipanteService service) {
+        this.service = service;
     }
 
     @PostMapping("/login")
     public ResponseEntity<?> login(@Valid @RequestBody LoginRequest request) {
-        Participante participante = repository.autenticar(request.cpf(), request.senha());
+        Participante participante = service.autenticar(request.cpf(), request.senha());
 
         if (participante == null) {
             return ResponseEntity.status(HttpStatus.UNAUTHORIZED)

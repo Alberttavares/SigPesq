@@ -31,6 +31,26 @@ public class VinculoFinanciamentoProjetoRepository {
         return v;
     };
 
+    private void validarFinanciamentoEProjetoAtivos(int idFinanciamento, String codigoProjeto) {
+        Integer totalFinanciamento = jdbc.queryForObject(
+                "SELECT COUNT(*) FROM financiamento WHERE id_financiamento = ? AND ativo = 'S'",
+                Integer.class,
+                idFinanciamento
+        );
+        if (totalFinanciamento == null || totalFinanciamento == 0) {
+            throw new IllegalArgumentException("Financiamento não encontrado ou inativo.");
+        }
+
+        Integer totalProjeto = jdbc.queryForObject(
+                "SELECT COUNT(*) FROM projeto WHERE codigo = ? AND ativo = 'S'",
+                Integer.class,
+                codigoProjeto
+        );
+        if (totalProjeto == null || totalProjeto == 0) {
+            throw new IllegalArgumentException("Projeto não encontrado ou inativo.");
+        }
+    }
+
     private void validarSaldoDisponivel(int idFinanciamento, Integer idVinculoIgnorar, BigDecimal novoValor) {
         if (novoValor == null) {
             return; // Coluna valor_apoio aceita NULL no banco
@@ -40,7 +60,7 @@ public class VinculoFinanciamentoProjetoRepository {
         }
 
         List<BigDecimal> totais = jdbc.query(
-                "SELECT valor_total FROM financiamento WHERE id_financiamento = ?",
+                "SELECT valor_total FROM financiamento WHERE id_financiamento = ? AND ativo = 'S'",
                 (rs, rowNum) -> rs.getBigDecimal("valor_total"),
                 idFinanciamento
         );
@@ -52,7 +72,7 @@ public class VinculoFinanciamentoProjetoRepository {
         BigDecimal valorTotal = totais.get(0);
         BigDecimal jaAlocado = jdbc.queryForObject(
                 "SELECT COALESCE(SUM(valor_apoio), 0) FROM vinculo_financiamento_projeto " +
-                "WHERE id_financiamento = ? AND id_vinculo_financiamento <> ?",
+                "WHERE id_financiamento = ? AND id_vinculo_financiamento <> ? AND ativo = 'S'",
                 BigDecimal.class,
                 idFinanciamento,
                 idVinculoIgnorar != null ? idVinculoIgnorar : -1
@@ -62,32 +82,36 @@ public class VinculoFinanciamentoProjetoRepository {
             throw new IllegalArgumentException("O valor de apoio excede o saldo disponível do financiamento (Total: R$ " + valorTotal + ").");
         }
     }
-@Transactional
-public void salvar(VinculoFinanciamentoProjeto v) {
-    Integer proximoId = jdbc.queryForObject(
-            "SELECT COALESCE(MAX(id_vinculo_financiamento), 0) + 1 FROM vinculo_financiamento_projeto",
-            Integer.class
-    );
 
-    String sql = "INSERT INTO vinculo_financiamento_projeto (id_vinculo_financiamento, id_financiamento, codigo_projeto, tipo_apoio, valor_apoio) " +
-                 "VALUES (?, ?, ?, ?, ?)";
+    @Transactional
+    public void salvar(VinculoFinanciamentoProjeto v) {
+        validarFinanciamentoEProjetoAtivos(v.getIdFinanciamento(), v.getCodigoProjeto());
 
-    jdbc.update(sql,
-            proximoId,
-            v.getIdFinanciamento(),
-            v.getCodigoProjeto(),
-            v.getTipoApoio(),
-            v.getValorApoio()
-    );
+        Integer proximoId = jdbc.queryForObject(
+                "SELECT COALESCE(MAX(id_vinculo_financiamento), 0) + 1 FROM vinculo_financiamento_projeto",
+                Integer.class
+        );
 
-    v.setIdVinculoFinanciamento(proximoId);
-}
+        String sql = "INSERT INTO vinculo_financiamento_projeto (id_vinculo_financiamento, id_financiamento, codigo_projeto, tipo_apoio, valor_apoio, ativo) " +
+                     "VALUES (?, ?, ?, ?, ?, 'S')";
+
+        jdbc.update(sql,
+                proximoId,
+                v.getIdFinanciamento(),
+                v.getCodigoProjeto(),
+                v.getTipoApoio(),
+                v.getValorApoio()
+        );
+
+        v.setIdVinculoFinanciamento(proximoId);
+    }
 
     public List<VinculoFinanciamentoProjeto> listarTodos() {
         String sql = "SELECT v.*, f.agencia_financiadora, f.tipo_fomento, p.titulo AS titulo_projeto " +
                      "FROM vinculo_financiamento_projeto v " +
                      "INNER JOIN financiamento f ON v.id_financiamento = f.id_financiamento " +
                      "INNER JOIN projeto p ON v.codigo_projeto = p.codigo " +
+                     "WHERE v.ativo = 'S' AND f.ativo = 'S' AND p.ativo = 'S' " +
                      "ORDER BY v.id_vinculo_financiamento DESC";
         return jdbc.query(sql, rowMapper);
     }
@@ -97,14 +121,14 @@ public void salvar(VinculoFinanciamentoProjeto v) {
                      "FROM vinculo_financiamento_projeto v " +
                      "INNER JOIN financiamento f ON v.id_financiamento = f.id_financiamento " +
                      "INNER JOIN projeto p ON v.codigo_projeto = p.codigo " +
-                     "WHERE v.codigo_projeto = ? " +
+                     "WHERE v.codigo_projeto = ? AND v.ativo = 'S' AND f.ativo = 'S' AND p.ativo = 'S' " +
                      "ORDER BY v.id_vinculo_financiamento DESC";
         return jdbc.query(sql, rowMapper, codigoProjeto);
     }
 
     public int atualizar(int idVinculo, VinculoFinanciamentoProjeto v) {
         List<Integer> idsFinanciamento = jdbc.query(
-                "SELECT id_financiamento FROM vinculo_financiamento_projeto WHERE id_vinculo_financiamento = ?",
+                "SELECT id_financiamento FROM vinculo_financiamento_projeto WHERE id_vinculo_financiamento = ? AND ativo = 'S'",
                 (rs, rowNum) -> rs.getInt("id_financiamento"),
                 idVinculo
         );
@@ -115,12 +139,22 @@ public void salvar(VinculoFinanciamentoProjeto v) {
         validarSaldoDisponivel(idsFinanciamento.get(0), idVinculo, v.getValorApoio());
 
         String sql = "UPDATE vinculo_financiamento_projeto SET tipo_apoio = ?, valor_apoio = ? " +
-                     "WHERE id_vinculo_financiamento = ?";
+                     "WHERE id_vinculo_financiamento = ? AND ativo = 'S'";
         return jdbc.update(sql, v.getTipoApoio(), v.getValorApoio(), idVinculo);
     }
 
     public int deletar(int idVinculo) {
-        String sql = "DELETE FROM vinculo_financiamento_projeto WHERE id_vinculo_financiamento = ?";
+        String sql = "UPDATE vinculo_financiamento_projeto SET ativo = 'N' WHERE id_vinculo_financiamento = ? AND ativo = 'S'";
         return jdbc.update(sql, idVinculo);
+    }
+
+    public int desativarPorProjeto(String codigoProjeto) {
+        String sql = "UPDATE vinculo_financiamento_projeto SET ativo = 'N' WHERE codigo_projeto = ? AND ativo = 'S'";
+        return jdbc.update(sql, codigoProjeto);
+    }
+
+    public int desativarPorFinanciamento(int idFinanciamento) {
+        String sql = "UPDATE vinculo_financiamento_projeto SET ativo = 'N' WHERE id_financiamento = ? AND ativo = 'S'";
+        return jdbc.update(sql, idFinanciamento);
     }
 }

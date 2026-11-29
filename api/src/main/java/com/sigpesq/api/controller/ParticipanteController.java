@@ -2,7 +2,7 @@ package com.sigpesq.api.controller;
 
 import com.sigpesq.api.dto.ParticipanteRequest;
 import com.sigpesq.api.model.Participante;
-import com.sigpesq.api.repository.ParticipanteRepository;
+import com.sigpesq.api.service.ParticipanteService;
 
 import jakarta.validation.Valid;
 
@@ -19,20 +19,20 @@ import java.util.Map;
 @CrossOrigin(origins = "http://localhost:3000")
 public class ParticipanteController {
 
-    private final ParticipanteRepository repository;
+    private final ParticipanteService service;
 
-    public ParticipanteController(ParticipanteRepository repository) {
-        this.repository = repository;
+    public ParticipanteController(ParticipanteService service) {
+        this.service = service;
     }
 
     @GetMapping
     public ResponseEntity<List<Participante>> listar() {
-        return ResponseEntity.ok(repository.listarTodos());
+        return ResponseEntity.ok(service.listarTodos());
     }
 
     @GetMapping("/{cpf}")
     public ResponseEntity<Participante> buscar(@PathVariable String cpf) {
-        Participante p = repository.buscarPorCpf(cpf);
+        Participante p = service.buscarPorCpf(cpf);
         if (p == null) {
             return ResponseEntity.notFound().build();
         }
@@ -47,7 +47,7 @@ public class ParticipanteController {
             return false;
         }
         String cpfLimpo = cpfSolicitante.replaceAll("\\D", "");
-        return repository.isAdministrador(cpfLimpo);
+        return service.isAdministrador(cpfLimpo);
     }
 
     @PostMapping
@@ -66,7 +66,7 @@ public class ParticipanteController {
         }
 
         try {
-            repository.salvar(request.toModel());
+            service.salvar(request.toModel());
             return ResponseEntity.status(HttpStatus.CREATED).body("Participante cadastrado com sucesso.");
         } catch (DuplicateKeyException e) {
             return ResponseEntity.status(HttpStatus.CONFLICT)
@@ -89,7 +89,7 @@ public class ParticipanteController {
 
         try {
             String cpfLimpo = cpf.replaceAll("\\D", "");
-            int linhasAfetadas = repository.atualizar(cpfLimpo, request.toModel());
+            int linhasAfetadas = service.atualizar(cpfLimpo, request.toModel());
             if (linhasAfetadas == 0) {
                 return ResponseEntity.notFound().build();
             }
@@ -101,10 +101,10 @@ public class ParticipanteController {
             return ResponseEntity.badRequest().body("Erro ao atualizar participante: " + e.getMessage());
         }
     }
+
     @DeleteMapping("/{cpf}")
     public ResponseEntity<?> deletar(@PathVariable String cpf) {
-        int linhasAfetadas = repository.deletar(cpf);
-        if (linhasAfetadas == 0) {
+        if (!service.deletar(cpf)) {
             return ResponseEntity.notFound().build();
         }
         return ResponseEntity.noContent().build();

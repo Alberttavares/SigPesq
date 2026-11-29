@@ -1,3 +1,4 @@
+import axios from 'axios';
 import type { AxiosInstance } from 'axios';
 import type {
   AutorProducao, Database, Financiamento, FinanciamentoProjeto, Participante,
@@ -7,7 +8,7 @@ import type {
   AutoriaDTO, FinanciamentoDTO, FinanciamentoProjetoDTO, ParticipacaoDTO,
   ParticipanteDTO, ProducaoDTO, ProjetoDTO,
 } from './contracts';
-import { apiClient } from './http';
+import { apiClient, getApiErrorMessage } from './http';
 
 export type CollectionName = keyof Database;
 export type RecordOf<K extends CollectionName> = Database[K][number];
@@ -199,7 +200,14 @@ export function createResearchService(client: AxiosInstance = apiClient) {
     }
   }
   async function remove<K extends CollectionName>(collection: K, data: RecordOf<K>, db: Database): Promise<void> {
-    await client.delete<void>(recordPath(collection, data, db));
+    try {
+      await client.delete<void>(recordPath(collection, data, db));
+    } catch (error) {
+      if (axios.isAxiosError(error) && !axios.isCancel(error)) {
+        throw new Error(getApiErrorMessage(error));
+      }
+      throw error;
+    }
   }
   // GET /vinculos-projeto/projeto/{codigo}: todos os participantes vinculados ao projeto
   // (o back-end preenche nome e tipo do participante via JOIN; não há paginação).

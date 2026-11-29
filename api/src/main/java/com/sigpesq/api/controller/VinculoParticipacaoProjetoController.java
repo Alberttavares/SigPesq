@@ -70,7 +70,8 @@ public class VinculoParticipacaoProjetoController {
     public ResponseEntity<?> deletar(
             @PathVariable String codigoProjeto,
             @PathVariable String cpfParticipante) {
-        int linhasAfetadas = repository.deletar(codigoProjeto, cpfParticipante);
+        String cpfLimpo = cpfParticipante.replaceAll("\\D", "");
+        int linhasAfetadas = repository.deletar(codigoProjeto.trim().toUpperCase(), cpfLimpo);
         if (linhasAfetadas == 0) {
             return ResponseEntity.notFound().build();
         }

@@ -18,7 +18,7 @@ import { researchService } from './services/research';
 import type { CollectionName, RecordOf } from './services/research';
 import { authService } from './services/auth';
 import type { ParticipacaoDTO } from './services/contracts';
-import { getApiErrorMessage, setSolicitanteCpf } from './services/http';
+import { clearAuthSession, getApiErrorMessage, setOnUnauthorized, setSolicitanteCpf } from './services/http';
 import type {
   Database, Participante, Projeto, Financiamento, Producao,
   VinculoParticipacao, FinanciamentoProjeto, AutorProducao,
@@ -51,9 +51,10 @@ const CARD_CLASS = 'bg-white border border-gray-300 shadow-sm rounded-lg';
 interface ButtonProps extends React.ButtonHTMLAttributes<HTMLButtonElement> {
   variant?: 'primary' | 'secondary' | 'danger';
   icon?: React.ElementType;
+  ref?: React.Ref<HTMLButtonElement>;
 }
 
-const Button: React.FC<ButtonProps> = ({ children, onClick, variant = 'primary', type = 'button', className = '', icon: Icon, ...props }) => {
+const Button: React.FC<ButtonProps> = ({ children, onClick, variant = 'primary', type = 'button', className = '', icon: Icon, ref, ...props }) => {
   const baseStyle = `min-h-10 px-4 py-2 border rounded-md font-semibold flex items-center justify-center gap-2 transition-colors duration-150 text-sm shadow-sm cursor-pointer disabled:cursor-not-allowed disabled:opacity-60 disabled:shadow-none ${FOCUS_RING}`;
   // enabled: evita efeito de hover/clique em botões desabilitados.
   const variants = {
@@ -62,7 +63,7 @@ const Button: React.FC<ButtonProps> = ({ children, onClick, variant = 'primary',
     danger: 'bg-red-700 border-red-800 text-white enabled:hover:bg-red-600 enabled:active:bg-red-800',
   };
   return (
-    <button type={type} onClick={onClick} className={`${baseStyle} ${variants[variant]} ${className}`} {...props}>
+    <button ref={ref} type={type} onClick={onClick} className={`${baseStyle} ${variants[variant]} ${className}`} {...props}>
       {Icon && <Icon size={16} aria-hidden="true" />}
       {children}
     </button>
@@ -350,6 +351,71 @@ const Modal: React.FC<ModalProps> = ({ title, onClose, children }) => {
   );
 };
 
+interface ConfirmDeleteModalProps {
+  title: string;
+  message: string;
+  error?: string | null;
+  loading?: boolean;
+  onConfirm: () => void;
+  onCancel: () => void;
+}
+
+const ConfirmDeleteModal: React.FC<ConfirmDeleteModalProps> = ({ title, message, error, loading = false, onConfirm, onCancel }) => {
+  const titleId = React.useId();
+  const cancelRef = useRef<HTMLButtonElement>(null);
+
+  useEffect(() => {
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape' && !loading) onCancel();
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [loading, onCancel]);
+
+  useEffect(() => {
+    const previous = document.activeElement instanceof HTMLElement ? document.activeElement : null;
+    cancelRef.current?.focus();
+    return () => previous?.focus();
+  }, []);
+
+  return (
+    <div
+      className="fixed inset-0 z-50 flex items-center justify-center bg-gray-950/50 backdrop-blur-sm p-4"
+      onClick={() => { if (!loading) onCancel(); }}
+    >
+      <div
+        role="alertdialog" aria-modal="true" aria-labelledby={titleId}
+        className="bg-white border border-gray-300 w-full max-w-md flex flex-col rounded-xl overflow-hidden shadow-2xl"
+        onClick={e => e.stopPropagation()}
+      >
+        <div className="flex items-center justify-between gap-2 px-4 py-3 sm:px-6 border-b border-gray-300 bg-gray-50">
+          <h3 id={titleId} className="text-base sm:text-lg font-bold text-gray-900 uppercase tracking-wide break-words">{title}</h3>
+          <IconButton label="Fechar" tone="ghost" onClick={onCancel} disabled={loading}>
+            <X size={20} aria-hidden="true" />
+          </IconButton>
+        </div>
+        <div className="p-4 sm:p-6 space-y-4">
+          <p className="text-sm text-gray-700 leading-relaxed">{message}</p>
+          {loading && (
+            <p className="text-sm font-medium text-gray-600" role="status">
+              Excluindo registro e atualizando dados...
+            </p>
+          )}
+          {error && <Message type="error" message={error} />}
+        </div>
+        <div className="flex flex-col-reverse sm:flex-row sm:justify-end gap-2 px-4 py-3 sm:px-6 border-t border-gray-300 bg-gray-50">
+          <Button ref={cancelRef} variant="secondary" onClick={onCancel} disabled={loading} className="w-full sm:w-auto">
+            Cancelar
+          </Button>
+          <Button variant="danger" icon={Trash2} onClick={onConfirm} disabled={loading} className="w-full sm:w-auto">
+            {loading ? 'Excluindo...' : 'Excluir'}
+          </Button>
+        </div>
+      </div>
+    </div>
+  );
+};
+
 const isEmptyValue = (value: React.ReactNode) => value === undefined || value === null || value === '';
 
 const DetailList: React.FC<{ items: { label: string; value: React.ReactNode }[] }> = ({ items }) => (
@@ -415,7 +481,7 @@ const routeLabel = (route: string) =>
   [...NAV_PRINCIPAL, ...NAV_ASSOCIACOES].find(item => item.route === route)?.label ?? 'Painel Inicial';
 
 // --- MAIN APPLICATION COMPONENT ---
-type AuthState = { modo: 'login' | 'cadastro'; aviso?: string; cpf?: string };
+type AuthState = { modo: 'login' | 'cadastro'; aviso?: string; erro?: string; cpf?: string };
 
 export default function App() {
   // Usuário retornado por POST /auth/login. null = não autenticado.
@@ -432,6 +498,20 @@ export default function App() {
     const timer = setTimeout(() => setMessage(null), 5000);
     return () => clearTimeout(timer);
   }, [message]);
+
+  useEffect(() => {
+    setOnUnauthorized(() => {
+      setUsuario(null);
+      setAuthState({
+        modo: 'login',
+        erro: 'Sua sessão foi encerrada ou o usuário foi desativado. Faça login novamente.',
+      });
+      setSidebarOpen(false);
+      setCurrentRoute('dashboard');
+      setMessage(null);
+    });
+    return () => setOnUnauthorized(null);
+  }, []);
 
   const showMessage: ShowMessage = useCallback((type, text) => {
     setMessage({ type, text });
@@ -451,7 +531,15 @@ export default function App() {
       <LoginScreen
         cpfInicial={authState.cpf}
         aviso={authState.aviso}
-        onLogin={u => { setSolicitanteCpf(u.cpf); setUsuario(u); setAuthState({ modo: 'login' }); }}
+        erro={authState.erro}
+        onLogin={u => {
+          setSolicitanteCpf(u.cpf);
+          setUsuario(u);
+          setAuthState({ modo: 'login' });
+          if (typeof window !== 'undefined' && window.location.pathname === '/login') {
+            window.history.replaceState(null, '', '/');
+          }
+        }}
         onCadastrar={() => setAuthState({ modo: 'cadastro' })}
       />
     );
@@ -467,7 +555,7 @@ export default function App() {
   };
 
   const handleLogout = () => {
-    setSolicitanteCpf(null);
+    clearAuthSession();
     setUsuario(null);
     setAuthState({ modo: 'login' });
     setSidebarOpen(false);
@@ -601,12 +689,15 @@ interface LoginScreenProps {
   onCadastrar: () => void;
   cpfInicial?: string;
   aviso?: string;
+  erro?: string;
 }
 
-const LoginScreen: React.FC<LoginScreenProps> = ({ onLogin, onCadastrar, cpfInicial, aviso }) => {
+const LoginScreen: React.FC<LoginScreenProps> = ({ onLogin, onCadastrar, cpfInicial, aviso, erro }) => {
   const [cpf, setCpf] = useState(formatCpf(cpfInicial ?? ''));
   const [senha, setSenha] = useState('');
-  const [feedback, setFeedback] = useState<MessageData>(aviso ? { type: 'success', text: aviso } : null);
+  const [feedback, setFeedback] = useState<MessageData>(
+    erro ? { type: 'error', text: erro } : aviso ? { type: 'success', text: aviso } : null,
+  );
   const [enviando, setEnviando] = useState(false);
 
   const handleSubmit = async (e: React.FormEvent) => {
@@ -794,7 +885,10 @@ function CrudView<T extends { id: number }>({ title, items, onSave, onDelete, db
   const [formData, setFormData] = useState<Partial<T>>({});
   const [viewing, setViewing] = useState<T | null>(null);
   const closeViewing = useCallback(() => setViewing(null), []);
-  // pending evita cliques duplos imediatos; saving mostra o estado na interface.
+  const [deletingItem, setDeletingItem] = useState<T | null>(null);
+  const [deleting, setDeleting] = useState(false);
+  const [deleteError, setDeleteError] = useState<string | null>(null);
+  // pending evita cliques duplos imediatos; saving/deleting mostram o estado na interface.
   const pending = useRef(false);
   const [saving, setSaving] = useState(false);
 
@@ -821,17 +915,34 @@ function CrudView<T extends { id: number }>({ title, items, onSave, onDelete, db
     setView('form');
   };
 
-  const handleExcluir = async (item: T) => {
-    if (pending.current) return;
-    if (window.confirm(`Tem certeza que deseja excluir este registro? Essa ação não pode ser desfeita.`)) {
-      pending.current = true;
-      try {
-        if (await onDelete(item)) showMessage('success', 'Registro excluído com sucesso.');
-      } catch (error) {
-        showMessage('error', getApiErrorMessage(error));
-      } finally {
-        pending.current = false;
-      }
+  const handleSolicitarExclusao = (item: T) => {
+    if (pending.current || deleting) return;
+    setDeleteError(null);
+    setDeletingItem(item);
+  };
+
+  const handleCancelarExclusao = useCallback(() => {
+    if (deleting) return;
+    setDeletingItem(null);
+    setDeleteError(null);
+  }, [deleting]);
+
+  const handleConfirmarExclusao = async () => {
+    if (!deletingItem || pending.current) return;
+    pending.current = true;
+    setDeleting(true);
+    setDeleteError(null);
+    try {
+      const ok = await onDelete(deletingItem);
+      setDeletingItem(null);
+      if (ok) showMessage('success', 'Registro excluído com sucesso.');
+    } catch (error) {
+      const errorMessage = getApiErrorMessage(error);
+      setDeleteError(errorMessage);
+      showMessage('error', errorMessage);
+    } finally {
+      pending.current = false;
+      setDeleting(false);
     }
   };
 
@@ -899,13 +1010,23 @@ function CrudView<T extends { id: number }>({ title, items, onSave, onDelete, db
         data={filteredData}
         onView={setViewing}
         onEdit={podeGerenciar ? handleEditar : undefined}
-        onDelete={podeGerenciar ? handleExcluir : undefined}
+        onDelete={podeGerenciar ? handleSolicitarExclusao : undefined}
       />
       {viewing && (
         <Modal title={`Visualizar ${title}`} onClose={closeViewing}>
           <DetailList items={(detailColumns ?? columns).map(col => ({ label: col.header, value: renderCell(viewing, col) }))} />
           {renderDetailsExtra?.(viewing)}
         </Modal>
+      )}
+      {deletingItem && (
+        <ConfirmDeleteModal
+          title={`Excluir ${title}`}
+          message="Tem certeza que deseja excluir este registro? Essa ação não pode ser desfeita."
+          error={deleteError}
+          loading={deleting}
+          onConfirm={handleConfirmarExclusao}
+          onCancel={handleCancelarExclusao}
+        />
       )}
     </div>
   );
