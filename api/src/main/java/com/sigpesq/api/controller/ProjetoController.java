@@ -2,11 +2,10 @@ package com.sigpesq.api.controller;
 
 import com.sigpesq.api.dto.ProjetoRequest;
 import com.sigpesq.api.model.Projeto;
-import com.sigpesq.api.repository.ProjetoRepository;
+import com.sigpesq.api.service.ProjetoService;
 
 import jakarta.validation.Valid;
 
-import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.dao.DuplicateKeyException;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
@@ -19,21 +18,20 @@ import java.util.List;
 @CrossOrigin(origins = "http://localhost:3000")
 public class ProjetoController {
 
-    private final ProjetoRepository repository;
-    private static final List<String> SITUACOES_VALIDAS = List.of("E", "C", "K");
+    private final ProjetoService service;
 
-    public ProjetoController(ProjetoRepository repository) {
-        this.repository = repository;
+    public ProjetoController(ProjetoService service) {
+        this.service = service;
     }
 
     @GetMapping
     public ResponseEntity<List<Projeto>> listar() {
-        return ResponseEntity.ok(repository.listarTodos());
+        return ResponseEntity.ok(service.listarTodos());
     }
 
     @GetMapping("/{codigo}")
     public ResponseEntity<Projeto> buscar(@PathVariable String codigo) {
-        Projeto p = repository.buscarPorCodigo(codigo);
+        Projeto p = service.buscarPorCodigo(codigo);
         if (p == null) {
             return ResponseEntity.notFound().build();
         }
@@ -42,13 +40,13 @@ public class ProjetoController {
 
     @GetMapping("/coordenador/{cpf}")
     public ResponseEntity<List<Projeto>> listarPorCoordenador(@PathVariable String cpf) {
-        return ResponseEntity.ok(repository.buscarPorCoordenador(cpf));
+        return ResponseEntity.ok(service.buscarPorCoordenador(cpf));
     }
 
     @PostMapping
     public ResponseEntity<?> criar(@Valid @RequestBody ProjetoRequest request) {
         try {
-            repository.salvar(request.toModel());
+            service.salvar(request.toModel());
             return ResponseEntity.status(HttpStatus.CREATED).body("Projeto cadastrado com sucesso.");
         } catch (DuplicateKeyException e) {
             return ResponseEntity.status(HttpStatus.CONFLICT)
@@ -63,7 +61,7 @@ public class ProjetoController {
     @PutMapping("/{codigo}")
     public ResponseEntity<?> atualizar(@PathVariable String codigo, @Valid @RequestBody ProjetoRequest request) {
         try {
-            int linhasAfetadas = repository.atualizar(codigo, request.toModel());
+            int linhasAfetadas = service.atualizar(codigo, request.toModel());
             if (linhasAfetadas == 0) {
                 return ResponseEntity.notFound().build();
             }
@@ -75,15 +73,9 @@ public class ProjetoController {
 
     @DeleteMapping("/{codigo}")
     public ResponseEntity<?> deletar(@PathVariable String codigo) {
-        try {
-            int linhasAfetadas = repository.deletar(codigo);
-            if (linhasAfetadas == 0) {
-                return ResponseEntity.notFound().build();
-            }
-            return ResponseEntity.noContent().build();
-        } catch (DataIntegrityViolationException e) {
-            return ResponseEntity.status(HttpStatus.CONFLICT)
-                    .body("Não é possível excluir o projeto pois existem participantes, financiamentos ou produções vinculadas a ele.");
+        if (!service.deletar(codigo)) {
+            return ResponseEntity.notFound().build();
         }
+        return ResponseEntity.noContent().build();
     }
 }

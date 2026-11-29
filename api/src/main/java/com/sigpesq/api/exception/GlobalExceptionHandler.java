@@ -30,4 +30,10 @@ public class GlobalExceptionHandler {
         return ResponseEntity.badRequest()
                 .body(Map.of("erro", "Formato de JSON inválido ou tipo de dado incompatível (verifique datas YYYY-MM-DD e números)."));
     }
+
+    // Captura conflitos de integridade referencial lógica na exclusão
+    @ExceptionHandler(ConflitoExclusaoException.class)
+    public ResponseEntity<String> tratarConflitoExclusao(ConflitoExclusaoException ex) {
+        return ResponseEntity.status(HttpStatus.CONFLICT).body(ex.getMessage());
+    }
 }

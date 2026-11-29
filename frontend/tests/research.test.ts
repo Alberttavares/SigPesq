@@ -8,7 +8,10 @@ import type { CollectionName, RecordOf } from '../src/services/research';
 import { createAuthService } from '../src/services/auth';
 import type { Database } from '../src/Utils/types';
 import { podeGerenciar, TIPOS_CADASTRO_PUBLICO } from '../src/Utils/permissions';
-import { apiClient, getApiErrorMessage, getSolicitanteCpf, setSolicitanteCpf } from '../src/services/http';
+import {
+  apiClient, clearAuthSession, getApiErrorMessage, getSolicitanteCpf,
+  setOnUnauthorized, setSolicitanteCpf,
+} from '../src/services/http';
 
 // Servidor HTTP isolado: verifica o contrato de rede sem escrever no MySQL.
 const fixture = {
@@ -26,7 +29,7 @@ const fixture = {
 
 let responses: Record<string, unknown>;
 let requests: { method: string; path: string; body: unknown; headers: Record<string, string | string[] | undefined> }[];
-let failure: { path: string; status: number; body: string } | undefined;
+let failure: { path: string; status: number; body: string; contentType?: string } | undefined;
 let baseURL: string;
 let authBaseURL: string;
 const server = createServer(async (request, response) => {
@@ -36,7 +39,7 @@ const server = createServer(async (request, response) => {
   const path = request.url ?? '';
   requests.push({ method: request.method ?? '', path, body: text ? JSON.parse(text) : undefined, headers: request.headers });
   if (failure && path === failure.path) {
-    response.writeHead(failure.status, { 'Content-Type': 'text/plain; charset=utf-8' });
+    response.writeHead(failure.status, { 'Content-Type': failure.contentType ?? 'text/plain; charset=utf-8' });
     response.end(failure.body);
   } else if (path === '/api-auth/login' && request.method === 'POST') {
     response.writeHead(200, { 'Content-Type': 'application/json; charset=utf-8' });
@@ -259,5 +262,85 @@ test('interceptor do apiClient envia X-Solicitante-Cpf limpo quando autenticado 
   } finally {
     apiClient.defaults.baseURL = previousBaseURL;
     setSolicitanteCpf(null);
+  }
+});
+
+test('remove extrai mensagem explicativa em bloqueios 409, 422 e 400 como Error', async () => {
+  const api = service();
+  const db = await api.load();
+
+  failure = {
+    path: '/api/participantes/00123456789',
+    status: 409,
+    body: 'Não é possível excluir o participante pois ele coordena um ou mais projetos ativos.',
+  };
+  await assert.rejects(
+    api.remove('participantes', db.participantes[0], db),
+    error => error instanceof Error && error.message === failure!.body,
+  );
+
+  failure = {
+    path: '/api/projetos/PRJ%202026-01',
+    status: 422,
+    contentType: 'application/json; charset=utf-8',
+    body: JSON.stringify({ message: 'Projeto possui pendências impeditivas.' }),
+  };
+  await assert.rejects(
+    api.remove('projetos', db.projetos[0], db),
+    error => error instanceof Error && error.message === 'Projeto possui pendências impeditivas.',
+  );
+
+  failure = {
+    path: '/api/financiamentos/41',
+    status: 400,
+    contentType: 'application/json; charset=utf-8',
+    body: JSON.stringify({ erro: 'Financiamento não pode ser removido.' }),
+  };
+  await assert.rejects(
+    api.remove('financiamentos', db.financiamentos[0], db),
+    error => error instanceof Error && error.message === 'Financiamento não pode ser removido.',
+  );
+});
+
+test('interceptor de resposta 401 limpa sessão/storage e redireciona para /login, exceto em /auth/login', async () => {
+  const previousBaseURL = apiClient.defaults.baseURL;
+  const previousWindow = (globalThis as { window?: unknown }).window;
+  apiClient.defaults.baseURL = baseURL;
+  apiClient.defaults.proxy = false;
+
+  let localCleared = 0;
+  let sessionCleared = 0;
+  let unauthorizedCalled = 0;
+  const fakeWindow = {
+    localStorage: { clear: () => { localCleared++; } },
+    sessionStorage: { clear: () => { sessionCleared++; } },
+    location: { pathname: '/', href: '/' },
+  };
+  (globalThis as { window?: unknown }).window = fakeWindow;
+
+  try {
+    setSolicitanteCpf('00123456789');
+    setOnUnauthorized(() => { unauthorizedCalled++; });
+
+    failure = { path: '/api/auth/login', status: 401, body: 'Credenciais inválidas' };
+    await assert.rejects(apiClient.post('/auth/login', { cpf: '00123456789', senha: 'errada' }));
+    assert.equal(getSolicitanteCpf(), '00123456789');
+    assert.equal(localCleared, 0);
+    assert.equal(sessionCleared, 0);
+    assert.equal(unauthorizedCalled, 0);
+    assert.equal(fakeWindow.location.href, '/');
+
+    failure = { path: '/api/projetos', status: 401, body: 'Usuário inativado.' };
+    await assert.rejects(apiClient.get('/projetos'));
+    assert.equal(getSolicitanteCpf(), null);
+    assert.equal(localCleared, 1);
+    assert.equal(sessionCleared, 1);
+    assert.equal(unauthorizedCalled, 1);
+    assert.equal(fakeWindow.location.href, '/login');
+  } finally {
+    setOnUnauthorized(null);
+    clearAuthSession();
+    apiClient.defaults.baseURL = previousBaseURL;
+    (globalThis as { window?: unknown }).window = previousWindow;
   }
 });

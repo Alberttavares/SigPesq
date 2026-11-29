@@ -29,61 +29,77 @@ public class ProducaoCientificaRepository {
         return pc;
     };
 
-  @Transactional
+    private void validarProjetoAtivo(String codigoProjeto) {
+        Integer total = jdbc.queryForObject(
+                "SELECT COUNT(*) FROM projeto WHERE codigo = ? AND ativo = 'S'",
+                Integer.class,
+                codigoProjeto
+        );
+        if (total == null || total == 0) {
+            throw new IllegalArgumentException("Erro: O código de projeto informado não existe ou está inativo.");
+        }
+    }
+
+    @Transactional
     public void salvar(ProducaoCientifica p) {
-    Integer proximoId = jdbc.queryForObject(
-            "SELECT COALESCE(MAX(id_producao), 0) + 1 FROM producao_cientifica",
-            Integer.class
-    );
+        validarProjetoAtivo(p.getCodigoProjeto());
 
-    String sql = "INSERT INTO producao_cientifica (id_producao, codigo_projeto, titulo, tipo, ano_publicacao, meio_divulgacao) " +
-                 "VALUES (?, ?, ?, ?, ?, ?)";
+        Integer proximoId = jdbc.queryForObject(
+                "SELECT COALESCE(MAX(id_producao), 0) + 1 FROM producao_cientifica",
+                Integer.class
+        );
 
-    jdbc.update(sql,
-            proximoId,
-            p.getCodigoProjeto(),
-            p.getTitulo(),
-            p.getTipo(),
-            p.getAnoPublicacao(),
-            p.getMeioDivulgacao()
-    );
+        String sql = "INSERT INTO producao_cientifica (id_producao, codigo_projeto, titulo, tipo, ano_publicacao, meio_divulgacao, ativo) " +
+                     "VALUES (?, ?, ?, ?, ?, ?, 'S')";
 
-    p.setIdProducao(proximoId);
-}
+        jdbc.update(sql,
+                proximoId,
+                p.getCodigoProjeto(),
+                p.getTitulo(),
+                p.getTipo(),
+                p.getAnoPublicacao(),
+                p.getMeioDivulgacao()
+        );
 
-    // READ - Todas (RF06)
+        p.setIdProducao(proximoId);
+    }
+
+    // READ - Todas ativas (RF06)
     public List<ProducaoCientifica> listarTodas() {
         String sql = "SELECT pc.*, pr.titulo AS titulo_projeto " +
                      "FROM producao_cientifica pc " +
                      "INNER JOIN projeto pr ON pc.codigo_projeto = pr.codigo " +
+                     "WHERE pc.ativo = 'S' AND pr.ativo = 'S' " +
                      "ORDER BY pc.id_producao DESC";
         return jdbc.query(sql, rowMapper);
     }
 
-    // READ - Por ID (RF06)
+    // READ - Por ID ativo (RF06)
     public ProducaoCientifica buscarPorId(int id) {
         String sql = "SELECT pc.*, pr.titulo AS titulo_projeto " +
                      "FROM producao_cientifica pc " +
                      "INNER JOIN projeto pr ON pc.codigo_projeto = pr.codigo " +
-                     "WHERE pc.id_producao = ?";
+                     "WHERE pc.id_producao = ? AND pc.ativo = 'S' AND pr.ativo = 'S'";
         List<ProducaoCientifica> lista = jdbc.query(sql, rowMapper, id);
         return lista.isEmpty() ? null : lista.get(0);
     }
 
-    // READ - Produções vinculadas a um projeto específico (RF07)
+    // READ - Produções ativas vinculadas a um projeto específico ativo (RF07)
     public List<ProducaoCientifica> buscarPorProjeto(String codigoProjeto) {
         String sql = "SELECT pc.*, pr.titulo AS titulo_projeto " +
                      "FROM producao_cientifica pc " +
                      "INNER JOIN projeto pr ON pc.codigo_projeto = pr.codigo " +
-                     "WHERE pc.codigo_projeto = ? " +
+                     "WHERE pc.codigo_projeto = ? AND pc.ativo = 'S' AND pr.ativo = 'S' " +
                      "ORDER BY pc.ano_publicacao DESC";
         return jdbc.query(sql, rowMapper, codigoProjeto);
     }
 
     // UPDATE (RF06 / UC03)
     public int atualizar(int id, ProducaoCientifica pc) {
+        validarProjetoAtivo(pc.getCodigoProjeto());
+
         String sql = "UPDATE producao_cientifica SET codigo_projeto = ?, titulo = ?, tipo = ?, " +
-                     "ano_publicacao = ?, meio_divulgacao = ? WHERE id_producao = ?";
+                     "ano_publicacao = ?, meio_divulgacao = ? WHERE id_producao = ? AND ativo = 'S'";
         return jdbc.update(sql,
                 pc.getCodigoProjeto(),
                 pc.getTitulo(),
@@ -93,9 +109,14 @@ public class ProducaoCientificaRepository {
                 id);
     }
 
-    // DELETE (RF06 / UC03)
+    // DELETE (exclusão lógica)
     public int deletar(int id) {
-        String sql = "DELETE FROM producao_cientifica WHERE id_producao = ?";
+        String sql = "UPDATE producao_cientifica SET ativo = 'N' WHERE id_producao = ? AND ativo = 'S'";
         return jdbc.update(sql, id);
+    }
+
+    public int desativarPorProjeto(String codigoProjeto) {
+        String sql = "UPDATE producao_cientifica SET ativo = 'N' WHERE codigo_projeto = ? AND ativo = 'S'";
+        return jdbc.update(sql, codigoProjeto);
     }
 }

@@ -7,6 +7,7 @@ CREATE TABLE IF NOT EXISTS `participante` (
     `senha` VARCHAR(255) NOT NULL,
     `email_institucional` VARCHAR(255) NOT NULL,
     `tipo` CHAR(1) NOT NULL COMMENT 'Docente: P, Discente: A, Tecnico: T, Administrador: D',
+    `ativo` CHAR(1) NOT NULL DEFAULT 'S' CHECK (`ativo` IN ('S', 'N')),
     PRIMARY KEY (`cpf`),
     CONSTRAINT `uq_participante_email` UNIQUE (`email_institucional`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci;
@@ -19,6 +20,7 @@ CREATE TABLE IF NOT EXISTS `projeto` (
     `data_termino` DATE NULL,
     `situacao` CHAR(1) NOT NULL COMMENT 'Em andamento: E, Concluido: C, Cancelado: K',
     `cpf_coordenador` CHAR(11) NOT NULL,
+    `ativo` CHAR(1) NOT NULL DEFAULT 'S' CHECK (`ativo` IN ('S', 'N')),
     PRIMARY KEY (`codigo`),
     KEY `idx_projeto_coordenador` (`cpf_coordenador`),
     CONSTRAINT `fk_projeto_coordenador`
@@ -33,6 +35,7 @@ CREATE TABLE IF NOT EXISTS `financiamento` (
     `valor_total` DECIMAL(15, 2) NOT NULL,
     `data_inicio_vigencia` DATE NULL,
     `data_fim_vigencia` DATE NULL,
+    `ativo` CHAR(1) NOT NULL DEFAULT 'S' CHECK (`ativo` IN ('S', 'N')),
     PRIMARY KEY (`id_financiamento`),
     CONSTRAINT `chk_financiamento_valor_total` CHECK (`valor_total` > 0),
     CONSTRAINT `chk_financiamento_vigencia` CHECK (
@@ -48,6 +51,7 @@ CREATE TABLE IF NOT EXISTS `producao_cientifica` (
     `tipo` VARCHAR(255) NOT NULL,
     `ano_publicacao` YEAR NULL,
     `meio_divulgacao` VARCHAR(255) NULL,
+    `ativo` CHAR(1) NOT NULL DEFAULT 'S' CHECK (`ativo` IN ('S', 'N')),
     PRIMARY KEY (`id_producao`),
     KEY `idx_producao_projeto` (`codigo_projeto`),
     CONSTRAINT `fk_producao_projeto`
@@ -61,6 +65,7 @@ CREATE TABLE IF NOT EXISTS `vinculo_participacao_projeto` (
     `funcao` VARCHAR(255) NOT NULL,
     `data_entrada` DATE NULL,
     `data_saida` DATE NULL,
+    `ativo` CHAR(1) NOT NULL DEFAULT 'S' CHECK (`ativo` IN ('S', 'N')),
     PRIMARY KEY (`cpf_participante`, `codigo_projeto`),
     KEY `idx_participacao_projeto` (`codigo_projeto`, `data_entrada`),
     CONSTRAINT `fk_participacao_participante`
@@ -77,6 +82,7 @@ CREATE TABLE IF NOT EXISTS `vinculo_financiamento_projeto` (
     `codigo_projeto` VARCHAR(255) NOT NULL,
     `tipo_apoio` CHAR(1) NOT NULL COMMENT 'Total: T, Parcial: P',
     `valor_apoio` DECIMAL(15, 2) NULL,
+    `ativo` CHAR(1) NOT NULL DEFAULT 'S' CHECK (`ativo` IN ('S', 'N')),
     PRIMARY KEY (`id_vinculo_financiamento`),
     KEY `idx_vinculo_financiamento` (`id_financiamento`),
     KEY `idx_vinculo_financiamento_projeto` (`codigo_projeto`),
@@ -97,6 +103,7 @@ CREATE TABLE IF NOT EXISTS `vinculo_participante_producao` (
     `tipo_participacao` VARCHAR(255) NOT NULL,
     `data_inicio` DATE NULL,
     `data_termino` DATE NULL,
+    `ativo` CHAR(1) NOT NULL DEFAULT 'S' CHECK (`ativo` IN ('S', 'N')),
     PRIMARY KEY (`cpf_participante`, `id_producao`),
     KEY `idx_autoria_producao` (`id_producao`),
     CONSTRAINT `fk_autoria_participante`

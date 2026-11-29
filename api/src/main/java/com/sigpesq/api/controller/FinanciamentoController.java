@@ -3,9 +3,7 @@ package com.sigpesq.api.controller;
 import com.sigpesq.api.dto.FinanciamentoRequest;
 
 import java.util.List;
- 
 
-import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.CrossOrigin;
@@ -19,7 +17,7 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 
 import com.sigpesq.api.model.Financiamento;
-import com.sigpesq.api.repository.FinanciamentoRepository;
+import com.sigpesq.api.service.FinanciamentoService;
 
 import jakarta.validation.Valid;
 
@@ -28,20 +26,20 @@ import jakarta.validation.Valid;
 @CrossOrigin(origins = "http://localhost:3000")
 public class FinanciamentoController {
 
-    private final FinanciamentoRepository repository;
+    private final FinanciamentoService service;
 
-    public FinanciamentoController(FinanciamentoRepository repository) {
-        this.repository = repository;
+    public FinanciamentoController(FinanciamentoService service) {
+        this.service = service;
     }
 
     @GetMapping
     public ResponseEntity<List<Financiamento>> listar() {
-        return ResponseEntity.ok(repository.listarTodos());
+        return ResponseEntity.ok(service.listarTodos());
     }
 
     @GetMapping("/{id}")
     public ResponseEntity<Financiamento> buscar(@PathVariable int id) {
-        Financiamento f = repository.buscarPorId(id);
+        Financiamento f = service.buscarPorId(id);
         if (f == null) {
             return ResponseEntity.notFound().build();
         }
@@ -51,7 +49,7 @@ public class FinanciamentoController {
     @PostMapping
     public ResponseEntity<?> criar(@Valid @RequestBody FinanciamentoRequest request) {
         try {
-            repository.salvar(request.toModel());
+            service.salvar(request.toModel());
             return ResponseEntity.status(HttpStatus.CREATED).body("Financiamento cadastrado com sucesso.");
         } catch (Exception e) {
             return ResponseEntity.badRequest().body("Erro ao cadastrar financiamento: " + e.getMessage());
@@ -61,7 +59,7 @@ public class FinanciamentoController {
     @PutMapping("/{id}")
     public ResponseEntity<?> atualizar(@PathVariable int id, @Valid @RequestBody FinanciamentoRequest request) {
         try {
-            int linhasAfetadas = repository.atualizar(id, request.toModel());
+            int linhasAfetadas = service.atualizar(id, request.toModel());
             if (linhasAfetadas == 0) {
                 return ResponseEntity.notFound().build();
             }
@@ -70,17 +68,12 @@ public class FinanciamentoController {
             return ResponseEntity.badRequest().body("Erro ao atualizar financiamento: " + e.getMessage());
         }
     }
+
     @DeleteMapping("/{id}")
     public ResponseEntity<?> deletar(@PathVariable int id) {
-        try {
-            int linhasAfetadas = repository.deletar(id);
-            if (linhasAfetadas == 0) {
-                return ResponseEntity.notFound().build();
-            }
-            return ResponseEntity.noContent().build();
-        } catch (DataIntegrityViolationException e) {
-            return ResponseEntity.status(HttpStatus.CONFLICT)
-                    .body("Não é possível excluir o financiamento pois ele já está vinculado a um ou mais projetos.");
+        if (!service.deletar(id)) {
+            return ResponseEntity.notFound().build();
         }
+        return ResponseEntity.noContent().build();
     }
 }
