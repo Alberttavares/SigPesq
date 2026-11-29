@@ -6,6 +6,37 @@ export const apiClient = axios.create({
   headers: { Accept: 'application/json, text/plain' },
 });
 
+let solicitanteCpfAtual: string | null = null;
+
+/**
+ * Define (ou limpa) o CPF do usuário autenticado enviado automaticamente
+ * no cabeçalho `X-Solicitante-Cpf` das requisições protegidas.
+ */
+export function setSolicitanteCpf(cpf?: string | null): void {
+  const digits = (cpf ?? '').replace(/\D/g, '');
+  solicitanteCpfAtual = digits.length === 11 ? digits : null;
+}
+
+export function getSolicitanteCpf(): string | null {
+  return solicitanteCpfAtual;
+}
+
+apiClient.interceptors.request.use(config => {
+  if (solicitanteCpfAtual) {
+    const hasHeader = typeof config.headers?.has === 'function'
+      ? config.headers.has('X-Solicitante-Cpf')
+      : Boolean(config.headers?.['X-Solicitante-Cpf']);
+    if (!hasHeader) {
+      if (typeof config.headers?.set === 'function') {
+        config.headers.set('X-Solicitante-Cpf', solicitanteCpfAtual);
+      } else {
+        config.headers['X-Solicitante-Cpf'] = solicitanteCpfAtual;
+      }
+    }
+  }
+  return config;
+});
+
 export function getApiErrorMessage(error: unknown): string {
   if (axios.isAxiosError(error)) {
     const body: unknown = error.response?.data;
