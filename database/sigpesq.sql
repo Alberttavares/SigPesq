@@ -15,7 +15,7 @@ CREATE TABLE IF NOT EXISTS `participante` (
 CREATE TABLE IF NOT EXISTS `projeto` (
     `codigo` VARCHAR(255) NOT NULL,
     `titulo` VARCHAR(255) NOT NULL,
-    `descricao` TEXT NULL,
+    `descricao` VARCHAR(500) NULL,
     `data_inicio` DATE NULL,
     `data_termino` DATE NULL,
     `situacao` CHAR(1) NOT NULL COMMENT 'Em andamento: E, Concluido: C, Cancelado: K',
@@ -49,7 +49,7 @@ CREATE TABLE IF NOT EXISTS `producao_cientifica` (
     `codigo_projeto` VARCHAR(255) NOT NULL,
     `titulo` VARCHAR(255) NOT NULL,
     `tipo` VARCHAR(255) NOT NULL,
-    `ano_publicacao` YEAR NULL,
+    `ano_publicacao` DATE NULL,
     `meio_divulgacao` VARCHAR(255) NULL,
     `ativo` CHAR(1) NOT NULL DEFAULT 'S' CHECK (`ativo` IN ('S', 'N')),
     PRIMARY KEY (`id_producao`),
