@@ -6,7 +6,6 @@ import org.springframework.jdbc.core.RowMapper;
 import org.springframework.stereotype.Repository;
 import org.springframework.transaction.annotation.Transactional;
 
-import java.math.BigDecimal;
 import java.util.List;
 
 @Repository
@@ -27,7 +26,7 @@ public class VinculoFinanciamentoProjetoRepository {
         v.setCodigoProjeto(rs.getString("codigo_projeto"));
         v.setTituloProjeto(rs.getString("titulo_projeto"));
         v.setTipoApoio(rs.getString("tipo_apoio"));
-        v.setValorApoio(rs.getBigDecimal("valor_apoio"));
+        v.setValorApoio(rs.getObject("valor_apoio", Double.class));
         return v;
     };
 
@@ -51,34 +50,35 @@ public class VinculoFinanciamentoProjetoRepository {
         }
     }
 
-    private void validarSaldoDisponivel(int idFinanciamento, Integer idVinculoIgnorar, BigDecimal novoValor) {
+    private void validarSaldoDisponivel(int idFinanciamento, Integer idVinculoIgnorar, Double novoValor) {
         if (novoValor == null) {
             return; // Coluna valor_apoio aceita NULL no banco
         }
-        if (novoValor.compareTo(BigDecimal.ZERO) <= 0) {
+        if (novoValor <= 0) {
             throw new IllegalArgumentException("O valor de apoio deve ser maior que zero.");
         }
 
-        List<BigDecimal> totais = jdbc.query(
+        List<Double> totais = jdbc.query(
                 "SELECT valor_total FROM financiamento WHERE id_financiamento = ? AND ativo = 'S'",
-                (rs, rowNum) -> rs.getBigDecimal("valor_total"),
+                (rs, rowNum) -> rs.getObject("valor_total", Double.class),
                 idFinanciamento
         );
 
-        if (totais.isEmpty()) {
+        if (totais.isEmpty() || totais.get(0) == null) {
             throw new IllegalArgumentException("Financiamento não encontrado.");
         }
 
-        BigDecimal valorTotal = totais.get(0);
-        BigDecimal jaAlocado = jdbc.queryForObject(
+        double valorTotal = totais.get(0);
+        Double jaAlocadoObj = jdbc.queryForObject(
                 "SELECT COALESCE(SUM(valor_apoio), 0) FROM vinculo_financiamento_projeto " +
                 "WHERE id_financiamento = ? AND id_vinculo_financiamento <> ? AND ativo = 'S'",
-                BigDecimal.class,
+                Double.class,
                 idFinanciamento,
                 idVinculoIgnorar != null ? idVinculoIgnorar : -1
         );
+        double jaAlocado = jaAlocadoObj != null ? jaAlocadoObj : 0.0;
 
-        if (jaAlocado.add(novoValor).compareTo(valorTotal) > 0) {
+        if (jaAlocado + novoValor > valorTotal) {
             throw new IllegalArgumentException("O valor de apoio excede o saldo disponível do financiamento (Total: R$ " + valorTotal + ").");
         }
     }

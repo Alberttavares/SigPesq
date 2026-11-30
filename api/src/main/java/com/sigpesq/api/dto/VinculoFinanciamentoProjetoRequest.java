@@ -2,7 +2,6 @@ package com.sigpesq.api.dto;
 
 import com.sigpesq.api.model.VinculoFinanciamentoProjeto;
 import jakarta.validation.constraints.*;
-import java.math.BigDecimal;
 
 public record VinculoFinanciamentoProjetoRequest(
         @NotNull(message = "O ID do financiamento é obrigatório.")
@@ -18,8 +17,7 @@ public record VinculoFinanciamentoProjetoRequest(
         String tipoApoio,
 
         @Positive(message = "O valor de apoio deve ser maior que zero.")
-        @Digits(integer = 10, fraction = 2, message = "O valor deve ter no máximo 10 dígitos inteiros e 2 casas decimais.")
-        BigDecimal valorApoio
+        Double valorApoio
 ) {
     public VinculoFinanciamentoProjetoRequest {
         codigoProjeto = codigoProjeto != null ? codigoProjeto.trim().toUpperCase() : null;

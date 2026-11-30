@@ -1,7 +1,5 @@
 package com.sigpesq.api.model;
 
-import java.math.BigDecimal;
-
 public class VinculoFinanciamentoProjeto {
     private Integer idVinculoFinanciamento;
     private Integer idFinanciamento;
@@ -10,7 +8,7 @@ public class VinculoFinanciamentoProjeto {
     private String codigoProjeto;
     private String tituloProjeto;       // Preenchido via JOIN
     private String tipoApoio;           // "Total" ou "Parcial"
-    private BigDecimal valorApoio;
+    private Double valorApoio;
 
     public Integer getIdVinculoFinanciamento() { return idVinculoFinanciamento; }
     public void setIdVinculoFinanciamento(Integer idVinculoFinanciamento) { this.idVinculoFinanciamento = idVinculoFinanciamento; }
@@ -33,6 +31,6 @@ public class VinculoFinanciamentoProjeto {
     public String getTipoApoio() { return tipoApoio; }
     public void setTipoApoio(String tipoApoio) { this.tipoApoio = tipoApoio; }
 
-    public BigDecimal getValorApoio() { return valorApoio; }
-    public void setValorApoio(BigDecimal valorApoio) { this.valorApoio = valorApoio; }
+    public Double getValorApoio() { return valorApoio; }
+    public void setValorApoio(Double valorApoio) { this.valorApoio = valorApoio; }
 }

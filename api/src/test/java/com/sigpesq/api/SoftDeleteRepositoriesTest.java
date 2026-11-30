@@ -8,7 +8,6 @@ import org.springframework.dao.DuplicateKeyException;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.jdbc.core.RowMapper;
 
-import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.util.List;
 
@@ -105,7 +104,7 @@ class SoftDeleteRepositoriesTest {
         Financiamento f = new Financiamento();
         f.setAgenciaFinanciadora("CNPq");
         f.setTipoFomento("Bolsa");
-        f.setValorTotal(new BigDecimal("1000.00"));
+        f.setValorTotal(new Double("1000.00"));
         finRepo.salvar(f);
         assertEquals(10, f.getIdFinanciamento());
         verify(jdbc).queryForObject("SELECT COALESCE(MAX(id_financiamento), 0) + 1 FROM financiamento", Integer.class);

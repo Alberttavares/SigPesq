@@ -2,7 +2,6 @@ package com.sigpesq.api.dto;
 
 import com.sigpesq.api.model.Financiamento;
 import jakarta.validation.constraints.*;
-import java.math.BigDecimal;
 import java.time.LocalDate;
 
 public record FinanciamentoRequest(
@@ -16,8 +15,7 @@ public record FinanciamentoRequest(
 
         @NotNull(message = "O valor total é obrigatório.")
         @Positive(message = "O valor total do financiamento deve ser maior que zero.")
-        @Digits(integer = 10, fraction = 2, message = "O valor deve ter no máximo 10 dígitos inteiros e 2 casas decimais.")
-        BigDecimal valorTotal,
+        Double valorTotal,
 
         @NotNull(message = "A data de início da vigência é obrigatória.")
         LocalDate dataInicioVigencia,

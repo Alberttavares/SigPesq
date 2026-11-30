@@ -22,7 +22,7 @@ public class FinanciamentoRepository {
         f.setIdFinanciamento(rs.getInt("id_financiamento"));
         f.setAgenciaFinanciadora(rs.getString("agencia_financiadora"));
         f.setTipoFomento(rs.getString("tipo_fomento"));
-        f.setValorTotal(rs.getBigDecimal("valor_total"));
+        f.setValorTotal(rs.getObject("valor_total", Double.class));
         f.setDataInicioVigencia(rs.getDate("data_inicio_vigencia") != null ? rs.getDate("data_inicio_vigencia").toLocalDate() : null);
         f.setDataFimVigencia(rs.getDate("data_fim_vigencia") != null ? rs.getDate("data_fim_vigencia").toLocalDate() : null);
         return f;

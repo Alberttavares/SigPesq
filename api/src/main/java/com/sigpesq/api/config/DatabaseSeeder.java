@@ -6,8 +6,6 @@ import net.datafaker.Faker;
 import org.springframework.boot.CommandLineRunner;
 import org.springframework.stereotype.Component;
 
-import java.math.BigDecimal;
-import java.math.RoundingMode;
 import java.time.LocalDate;
 import java.util.*;
 
@@ -58,7 +56,7 @@ public class DatabaseSeeder implements CommandLineRunner {
         List<ProducaoCientifica> producoes = seedProducoes(faker, random, projetos);
 
         seedVinculosParticipacao(faker, random, participantes, projetos);
-        seedVinculosFinanciamento(random, financiamentos, projetos);
+        seedVinculosFinanciamento(faker, random, financiamentos, projetos);
         seedVinculosProducao(faker, random, participantes, producoes);
 
         System.out.println("[Seeder] Carga inicial concluída com sucesso.");
@@ -152,8 +150,7 @@ public class DatabaseSeeder implements CommandLineRunner {
         for (int i = 1; i <= 5; i++) {
             LocalDate inicio = LocalDate.now().minusMonths(random.nextInt(12) + 2);
             LocalDate fim = inicio.plusYears(2);
-            BigDecimal valor = BigDecimal.valueOf(15000 + random.nextInt(85000))
-                    .setScale(2, RoundingMode.HALF_UP);
+            Double valor = faker.number().randomDouble(2, 15000, 100000);
 
             Financiamento f = new Financiamento();
             f.setAgenciaFinanciadora(agencias[random.nextInt(agencias.length)]);
@@ -221,14 +218,13 @@ public class DatabaseSeeder implements CommandLineRunner {
         }
     }
 
-    private void seedVinculosFinanciamento(Random random, List<Financiamento> financiamentos, List<Projeto> projetos) {
+    private void seedVinculosFinanciamento(Faker faker, Random random, List<Financiamento> financiamentos, List<Projeto> projetos) {
         // T = Total, P = Parcial
         String[] tiposApoio = {"T", "P"};
 
         for (Projeto projeto : projetos) {
             Financiamento fin = financiamentos.get(random.nextInt(financiamentos.size()));
-            BigDecimal valorApoio = BigDecimal.valueOf(5000 + random.nextInt(15000))
-                    .setScale(2, RoundingMode.HALF_UP);
+            Double valorApoio = faker.number().randomDouble(2, 5000, 20000);
 
             VinculoFinanciamentoProjeto vf = new VinculoFinanciamentoProjeto();
             vf.setIdFinanciamento(fin.getIdFinanciamento());
